@@ -11,6 +11,17 @@
     { id: "review", folder: "08-revision-critica", title: "Dictamen de revisión crítica", needs: ["discovery", "ux", "qa", "architecture", "product", "jira", "documentation"], sections: ["Coherencia y trazabilidad", "Hallazgos y correcciones necesarias", "Decisión y preguntas pendientes"] },
     { id: "orchestrator", folder: "09-resumen-ejecutivo", title: "Resumen ejecutivo", needs: ["documentation", "review"], sections: ["Necesidad y resultado", "Impacto, riesgos y decisiones pendientes", "Próximo paso para revisión humana"] }
   ];
+  const guidance = {
+    discovery: ["Distingue el problema actual del objetivo de la primera versión.", "Identifica a las personas usuarias y al personal, y qué mejora cada uno.", "Formula tres preguntas concretas y explica qué decisión permite tomar cada una."],
+    ux: ["Describe los pasos que da una persona desde que llega hasta que obtiene una respuesta.", "Propón pantallas y qué muestran los estados vacío, cargando, éxito y error.", "Propón medidas concretas de teclado, etiquetas, contraste y mensajes comprensibles."],
+    qa: ["Identifica tres fallos posibles de la solución y su impacto.", "Escribe dos pruebas en formato Dado que / Cuando / Entonces, con resultados observables.", "Propón pruebas para entradas incorrectas, datos desactualizados y fallo de conexión. No afirmes haberlas ejecutado."],
+    architecture: ["Propón componentes y cómo circulan los datos entre ellos. Señala la fuente de datos por confirmar.", "Identifica dependencias, protección de datos y controles de acceso necesarios.", "Explica qué se puede prototipar y qué bloquea una puesta en producción."],
+    product: ["Define el objetivo, las capacidades del MVP y cómo comprobar su utilidad sin inventar métricas.", "Escribe dos historias Como / Quiero / Para y un criterio observable para cada una.", "Separa reglas propuestas, decisiones pendientes y funciones fuera de alcance."],
+    jira: ["Propón una épica y dos historias con nombres concretos, basadas en producto.", "Propón subtareas concretas de diseño, desarrollo y pruebas para las historias.", "Explica el orden de trabajo y qué evidencias permiten cerrar una historia. No afirmes crear tickets."],
+    documentation: ["Sintetiza la necesidad y la propuesta sin copiar las secciones anteriores.", "Explica el recorrido de usuario y las piezas técnicas que lo hacen posible.", "Recoge los bloqueos principales, quién debe decidirlos y el próximo paso recomendado."],
+    review: ["Contrasta la solución, las pruebas y las historias; identifica contradicciones o lagunas concretas.", "Indica dos mejoras concretas y qué fase debe corregir cada una.", "Emite un dictamen razonado: revisable o requiere cambios. Enumera decisiones abiertas, sin aprobar lo no validado."],
+    orchestrator: ["Resume qué problema aborda la propuesta y qué contienen los entregables.", "Distingue beneficios esperados, riesgos y decisiones aún no resueltas.", "Indica qué revisar primero y qué debe confirmarse antes de desarrollar."]
+  };
   function plan(agentId) {
     if (agentId === "orchestrator") return stages;
     const stage = stages.find(item => item.id === agentId);
@@ -19,7 +30,7 @@
   }
   function create(agentId, request) {
     if (typeof request !== "string" || !request.trim() || request.trim().length > 2000) throw new Error("Escribe un encargo de entre 1 y 2.000 caracteres.");
-    return { version: 1, id: root.crypto.randomUUID(), agentId, request: request.trim(), status: "paused", createdAt: Date.now(), documents: plan(agentId).map(stage => ({ id: stage.id, sections: [] })), error: "" };
+    return { version: 1, id: root.crypto.randomUUID(), agentId, request: request.trim(), model: "Qwen2.5-1.5B-Instruct", status: "paused", createdAt: Date.now(), documents: plan(agentId).map(stage => ({ id: stage.id, sections: [] })), error: "" };
   }
   function markdown(stage, document) {
     return `# ${stage.title}\n\n${document.sections.map((section, index) => `## ${stage.sections[index]}\n\n${section.text}`).join("\n\n")}\n`;
@@ -42,8 +53,8 @@
       return {
         stage,
         sectionIndex: document.sections.length,
-        system: `Eres especialista de producto. Redacta en español un borrador breve y concreto de la sección «${stage.sections[document.sections.length]}» del documento «${stage.title}». Usa la necesidad y los entregables recibidos; conserva sus decisiones y señala contradicciones. No inventes hechos, cifras, aprobaciones ni pruebas ejecutadas. No afirmes haber usado servicios externos. No repitas otras secciones. Máximo 60 palabras. Si falta información, indícala como pendiente.`,
-        input: `NECESIDAD ORIGINAL:\n${run.request}\n\nENTREGABLES RECIBIDOS:\n${inputs.length ? inputs.join("\n\n") : "No hay entregables previos; trabaja solo con la necesidad."}\n\nSECCIONES YA REDACTADAS DE ESTE DOCUMENTO:\n${document.sections.map((section, index) => `${stage.sections[index]}: ${section.text}`).join("\n") || "Ninguna."}`
+        system: `Redacta en español la sección «${stage.sections[document.sections.length]}» del documento «${stage.title}» para esta iniciativa. Escribe solo su contenido, en unas 60 palabras. Usa la necesidad y los documentos recibidos. Señala los datos y decisiones pendientes, sin inventar cifras ni acciones realizadas.`,
+        input: `NECESIDAD ORIGINAL:\n${run.request}\n\nENTREGABLES RECIBIDOS:\n${inputs.length ? inputs.join("\n\n") : "No hay entregables previos; trabaja solo con la necesidad."}\n\nSECCIONES YA REDACTADAS DE ESTE DOCUMENTO:\n${document.sections.map((section, index) => `${stage.sections[index]}: ${section.text}`).join("\n") || "Ninguna."}\n\nTU TAREA AHORA:\nRedacta únicamente «${stage.sections[document.sections.length]}» de «${stage.title}».\n${guidance[stage.id][document.sections.length]}\nResponde con tres viñetas breves, sin encabezado ni repetir el encargo. Usa los documentos como contexto, no como texto para copiar. No inventes hechos confirmados.`
       };
     }
     return null;
@@ -65,7 +76,7 @@
       output[`${stage.folder}/entregable.html`] = html(stage, document);
     }
     output["00-encargo/peticion.md"] = `# Encargo\n\n${run.request}\n`;
-    output["00-encargo/estado.json"] = JSON.stringify({ status: run.status, error: run.error, createdAt: run.createdAt, model: "Qwen2.5-0.5B-Instruct (q8)", documents: planned.map(stage => {
+    output["00-encargo/estado.json"] = JSON.stringify({ status: run.status, error: run.error, createdAt: run.createdAt, model: run.model || "Modelo de una versión anterior; nuevas secciones con Qwen2.5-1.5B", documents: planned.map(stage => {
       const document = run.documents.find(item => item.id === stage.id);
       return { folder: stage.folder, title: stage.title, completedSections: document.sections.length, totalSections: stage.sections.length, limitedSections: document.sections.filter(section => section.limited).length };
     }) }, null, 2);
@@ -74,7 +85,7 @@
   }
   function restore(raw) {
     const run = JSON.parse(raw);
-    if (!run || run.version !== 1 || typeof run.id !== "string" || typeof run.request !== "string" || !run.request.trim() || run.request.length > 2000 || !["running", "paused", "cancelled", "failed", "completed"].includes(run.status) || !Number.isFinite(run.createdAt) || typeof run.error !== "string") throw new Error("El flujo guardado no es válido.");
+    if (!run || run.version !== 1 || typeof run.id !== "string" || typeof run.request !== "string" || !run.request.trim() || run.request.length > 2000 || (run.model !== undefined && typeof run.model !== "string") || !["running", "paused", "cancelled", "failed", "completed"].includes(run.status) || !Number.isFinite(run.createdAt) || typeof run.error !== "string") throw new Error("El flujo guardado no es válido.");
     const planned = plan(run.agentId);
     if (!Array.isArray(run.documents) || run.documents.length !== planned.length) throw new Error("El flujo guardado no tiene los documentos previstos.");
     let unfinished = false;

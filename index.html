@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Oficina de agentes · Digital Product Factory</title>
-  <link rel="stylesheet" href="styles.css?v=20261210-flow-r2">
-  <script src="model.js?v=20261210-flow-r2" defer></script>
-  <script src="flow-model.js?v=20261210-flow-r2" defer></script>
-  <script src="app.js?v=20261210-flow-r2" defer></script>
-  <script src="flow-ui.js?v=20261210-flow-r2" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261210-flow-r4">
+  <script src="model.js?v=20261210-flow-r4" defer></script>
+  <script src="flow-model.js?v=20261210-flow-r4" defer></script>
+  <script src="app.js?v=20261210-flow-r4" defer></script>
+  <script src="flow-ui.js?v=20261210-flow-r4" defer></script>
 </head>
 <body>
   <!-- THESIS: Una oficina visible para explorar los nueve roles, no un chat opaco.
@@ -29,7 +29,7 @@
   <main>
     <section id="help" class="help" hidden>
       <h2>Prueba la oficina en tres pasos</h2>
-      <p>Elige un agente, escribe qué necesitas y pulsa el botón de crear entregables. Los documentos aparecerán en la mesa de trabajo. La primera prueba descarga unos 520 MB; el navegador puede reutilizar esa descarga.</p>
+      <p>Elige un agente, escribe qué necesitas y pulsa el botón de crear entregables. Los documentos aparecerán en la mesa de trabajo. La primera prueba descarga unos 900 MB; el navegador puede reutilizar esa descarga. Necesitas Chrome o Edge actualizados en un ordenador compatible con WebGPU.</p>
       <p>La página descarga el motor y el modelo de jsDelivr y Hugging Face. Tu petición se procesa en el navegador sin enviarla a esos servicios ni usar Copilot. Cada sección terminada se guarda en este navegador si lo permite; al volver puedes continuar el flujo pendiente.</p>
       <p>Selecciona <strong>Orquestador</strong> para recorrer las ocho especialidades y obtener un resumen final. Cada especialista recibe los documentos reales de las fases que necesita. Puedes detener, continuar y descargar un ZIP con carpetas. Los documentos son borradores breves de tres secciones, no propuestas aprobadas.</p>
       <p>Los roles usan el mismo modelo local, sin los perfiles ni los documentos internos de Copilot. Si una fase falla se detiene el flujo, sin inventar su resultado. La revisión crítica puede pedir correcciones: el sistema las muestra, pero no las aplica automáticamente. Puedes simular sin IA para explorar la oficina.</p>
@@ -67,7 +67,7 @@
           <div id="suggestions" class="suggestions" aria-label="Ejemplos de encargos"></div>
           <p id="form-error" class="error" role="alert"></p>
           <button id="submit-ai" class="button primary" type="submit">Crear entregables con IA</button>
-          <p class="demo-disclaimer">Primera prueba: descarga de unos 520 MB. Tu encargo se procesa en este navegador y no consume cuota de Copilot.</p>
+          <p class="demo-disclaimer">Primera prueba: unos 900 MB. Necesitas Chrome o Edge con WebGPU. Tu encargo se procesa aquí, sin cuota de Copilot.</p>
           <button id="submit-request" class="button subtle simulation-button" type="submit">Simular sin IA</button>
         </form>
       </section>

@@ -72,11 +72,11 @@
   }
   function generate(current) {
     if (!worker) {
-      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow-r2", location.href), { type: "module" });
+      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow-r4", location.href), { type: "module" });
       worker.onmessage = ({ data }) => {
         if (!pending || data.jobId !== pending.id) return;
         if (data.type === "loading") {
-          $("ai-status").textContent = "Descargando el modelo. La primera vez puede tardar varios minutos.";
+          $("ai-status").textContent = "Descargando el modelo optimizado (unos 900 MB). La primera vez puede tardar varios minutos.";
           $("ai-progress").hidden = false; $("ai-progress").removeAttribute("value");
         } else if (data.type === "download") {
           $("ai-progress").max = 100; $("ai-progress").value = data.percent;
@@ -109,12 +109,14 @@
       }, 600000);
       const settle = callback => result => { clearTimeout(timeout); callback(result); };
       pending = { resolve: settle(resolve), reject: settle(reject), id, current };
-      worker.postMessage({ jobId: id, system: current.system, input: current.input, maxTokens: 140 });
+      worker.postMessage({ jobId: id, system: current.system, input: current.input, maxTokens: 180 });
     });
   }
   async function execute() {
     const execution = ++epoch;
     run.status = "running"; run.error = "";
+    if (!run.model) run.model = "Modelo de una versión anterior";
+    if (!run.model.includes("Qwen2.5-1.5B-Instruct")) run.model += " + Qwen2.5-1.5B-Instruct";
     $("ai-status").classList.remove("error"); $("flow-error").textContent = "";
     save(); render();
     try {

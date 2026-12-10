@@ -1,44 +1,35 @@
-import { env, pipeline, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
+import { CreateMLCEngine } from "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js";
 
-env.allowLocalModels = false;
-env.backends.onnx.wasm.numThreads = 1;
-const revision = "22942cb7d7ba4cc81bb4673549ca4d4614469b5e";
-let generator;
-
+let engine;
 self.onmessage = async ({ data: { jobId, system, input, maxTokens } }) => {
   const send = data => self.postMessage({ ...data, jobId });
   try {
-    if (!generator) {
+    if (!engine) {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (!adapter?.features.has("shader-f16")) throw new Error("Esta prueba necesita WebGPU. Abre Chrome o Edge actualizados en un ordenador compatible; puedes simular sin IA en cualquier navegador.");
       send({ type: "loading" });
-      generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
-        device: "wasm",
-        dtype: "q8",
-        revision,
-        progress_callback(event) {
-          if (event.status === "progress" && event.file.endsWith(".onnx")) {
-            send({ type: "download", percent: event.progress });
-          }
+      engine = await CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC", {
+        initProgressCallback(progress) {
+          send({ type: "download", percent: progress.progress * 100 });
         }
-      });
+      }, { context_window_size: 8192 });
     }
     send({ type: "generating" });
-    const messages = [{ role: "system", content: system }, { role: "user", content: input }];
-    const prompt = generator.tokenizer.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true });
-    const tokens = generator.tokenizer.encode(prompt);
-    if (tokens.length + maxTokens > 30000) throw new Error("Los entregables superan el contexto del modelo. Descarga lo generado y empieza con una necesidad más breve.");
-    let text = "", generatedTokens = 0;
-    const streamer = new TextStreamer(generator.tokenizer, {
-      skip_prompt: true,
-      skip_special_tokens: true,
-      token_callback_function(tokens) { generatedTokens += tokens.length; },
-      callback_function(chunk) {
-        text += chunk;
-        send({ type: "chunk", text: chunk });
-      }
+    let text = "", limited = false;
+    const chunks = await engine.chat.completions.create({
+      messages: [{ role: "system", content: system }, { role: "user", content: input }],
+      max_tokens: maxTokens,
+      temperature: 0,
+      stream: true
     });
-    await generator(messages, { min_new_tokens: 24, max_new_tokens: maxTokens, do_sample: false, streamer });
-    if (!text.trim()) throw new Error("El modelo devolvió una respuesta vacía.");
-    send({ type: "done", text: text.trim(), limited: generatedTokens >= maxTokens });
+    for await (const chunk of chunks) {
+      const choice = chunk.choices[0];
+      const content = choice?.delta.content;
+      if (content) { text += content; send({ type: "chunk", text: content }); }
+      if (choice?.finish_reason === "length") limited = true;
+    }
+    if (!text.trim()) throw new Error("El modelo devolvió una respuesta vacía. Se conserva lo ya redactado.");
+    send({ type: "done", text: text.trim(), limited });
   } catch (error) {
     console.warn("Fallo en la IA local:", error);
     send({ type: "error", message: error.message });
