@@ -8,8 +8,9 @@ let tasks = [];
 let animationPaused = motionQuery.matches;
 let storageBlocked = false;
 let savedContent = "";
-let aiWorker;
 let aiAgent;
+let handoff = null;
+let flowRunning = false;
 const stateLabels = { running: "Simulando", paused: "En pausa", completed: "Finalizada", cancelled: "Cancelada" };
 
 function element(tag, className, text) {
@@ -41,20 +42,41 @@ try {
   console.warn("No se pudo leer el historial de demostración.", error);
 }
 
-function drawPerson(ctx, x, y, color, scale = 1, pose = 0) {
+const appearances = [
+  { skin: "#ba805c", hair: "#303b38", style: "short", glasses: true },
+  { skin: "#e0b88e", hair: "#754b33", style: "bob", accessory: "scarf" },
+  { skin: "#86583e", hair: "#282e32", style: "bun", accessory: "earrings" },
+  { skin: "#f1c4a0", hair: "#c7a057", style: "short", beard: true },
+  { skin: "#c98d64", hair: "#40332e", style: "long", glasses: true },
+  { skin: "#a87150", hair: "#323437", style: "curly", accessory: "tie" },
+  { skin: "#e5b790", hair: "#a45438", style: "ponytail", accessory: "earrings" },
+  { skin: "#8b624a", hair: "#ded8c2", style: "short", glasses: true, beard: true },
+  { skin: "#eac9a2", hair: "#4e3b30", style: "bob", accessory: "scarf", glasses: true }
+];
+function drawPerson(ctx, x, y, agent, scale = 1, pose = 0) {
+  const look = appearances[M.agents.findIndex(item => item.id === agent.id)];
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(scale, scale);
   const rect = (px, py, width, height, fill) => { ctx.fillStyle = fill; ctx.fillRect(px, py, width, height); };
-  rect(-7, -22, 14, 5, "#35453d");
-  rect(-9, -17, 18, 10, "#dab58f");
-  rect(-9, -17, 4, 5, "#35453d");
+  if (["long", "bob", "ponytail"].includes(look.style)) rect(-11, -21, 22, look.style === "long" ? 25 : 18, look.hair);
+  if (look.style === "bun") rect(-4, -27, 9, 7, look.hair);
+  if (look.style === "ponytail") rect(-14, -21, 5, 21, look.hair);
+  rect(-7, -22, 14, 5, look.hair);
+  if (look.style === "curly") { rect(-10, -23, 5, 7, look.hair); rect(5, -23, 5, 7, look.hair); }
+  rect(-9, -17, 18, 10, look.skin);
+  rect(-9, -17, 4, 5, look.hair);
+  if (look.beard) rect(-5, -10, 12, 4, look.hair);
   rect(4, -15, 2, 2, "#35453d");
-  rect(-8, -7, 16, 13, color);
-  rect(-11, -4, 3, 9, "#dab58f");
-  rect(8, -4, 3, pose ? 5 : 9, "#dab58f");
-  rect(-7, 6, 5, 8, "#394942");
-  rect(2, 6, 5, pose ? 6 : 8, "#394942");
+  if (look.glasses) { rect(-5, -16, 13, 4, "#243b3b"); rect(-3, -15, 3, 2, "#b9d7ce"); rect(4, -15, 2, 2, "#b9d7ce"); }
+  rect(-8, -7, 16, 13, agent.color);
+  if (look.accessory === "tie") rect(-1, -6, 3, 10, "#ebd6ac");
+  if (look.accessory === "scarf") { rect(-8, -7, 16, 3, "#e6cea8"); rect(-4, -4, 3, 9, "#e6cea8"); }
+  if (look.accessory === "earrings") { rect(-10, -10, 2, 3, "#e4bf53"); rect(9, -10, 2, 3, "#e4bf53"); }
+  rect(-11, -4 + pose * 2, 3, 9 - pose * 2, look.skin);
+  rect(8, -4, 3, pose ? 5 : 9, look.skin);
+  rect(-7, 6, 5, pose ? 6 : 8, "#394942");
+  rect(2, 6, 5, pose ? 10 : 8, "#394942");
   rect(-8, 13, 6, 3, "#253b38");
   rect(2, pose ? 11 : 13, 6, 3, "#253b38");
   ctx.restore();
@@ -63,7 +85,7 @@ function avatar(agent) {
   const canvas = element("canvas", "avatar");
   canvas.width = 34; canvas.height = 42;
   canvas.setAttribute("aria-hidden", "true");
-  drawPerson(canvas.getContext("2d"), 17, 24, agent.color);
+  drawPerson(canvas.getContext("2d"), 17, 25, agent);
   return canvas;
 }
 function agentStatus(id) {
@@ -106,8 +128,8 @@ function renderSelected() {
   suggestion.addEventListener("click", () => { $("request").value = agent.example; $("request").focus(); });
   $("suggestions").replaceChildren(suggestion);
   $("submit-request").disabled = agentStatus(selected) !== "available" || tasks.length >= M.MAX_TASKS;
-  $("submit-ai").disabled = Boolean(aiAgent) || agentStatus(selected) !== "available";
-  $("submit-ai").textContent = aiAgent ? "Prueba de IA en curso" : "Probar con IA";
+  $("submit-ai").disabled = flowRunning || agentStatus(selected) !== "available";
+  $("submit-ai").textContent = flowRunning ? "Flujo de IA en curso" : selected === "orchestrator" ? "Crear todos los entregables" : "Crear entregable con IA";
 }
 function download(task) {
   const blob = new Blob([M.result(task)], { type: "text/plain;charset=utf-8" });
@@ -178,69 +200,15 @@ function updateSummary() {
 function refreshAgents() {
   renderTeam(); renderSelected(); updateSummary(); drawWorld(performance.now());
 }
-function finishAI(message, failed = false) {
-  aiAgent = undefined;
-  $("ai-progress").hidden = true;
-  $("ai-status").textContent = message;
-  $("ai-status").classList.toggle("error", failed);
-  if (document.activeElement === $("stop-ai")) $("ai-title").focus();
-  $("stop-ai").hidden = true;
-  refreshAgents();
-}
-function resetWorker() {
-  aiWorker?.terminate();
-  aiWorker = undefined;
-}
 function startAI(request) {
-  if (aiAgent || agentStatus(selected) !== "available") throw new Error("Espera a que termine el encargo activo.");
-  if (!/^https?:$/.test(location.protocol) || !window.isSecureContext || !window.Worker || !window.WebAssembly) {
-    throw new Error("Para usar IA, abre la oficina publicada en un navegador actualizado. Desde un archivo puedes simular sin IA.");
-  }
-  const agent = M.getAgent(selected);
-  aiWorker ||= new Worker(new URL("ai-worker.mjs", location.href), { type: "module" });
-  aiWorker.onmessage = ({ data }) => {
-    if (data.type === "loading") {
-      $("ai-status").textContent = "Preparando el modelo. La primera descarga puede tardar varios minutos.";
-      $("ai-progress").hidden = false;
-      $("ai-progress").removeAttribute("value");
-    } else if (data.type === "download") {
-      $("ai-progress").max = 100;
-      $("ai-progress").value = data.percent;
-    } else if (data.type === "generating") {
-      $("ai-progress").hidden = true;
-      $("ai-status").textContent = "El agente está redactando en tu navegador.";
-    } else if (data.type === "chunk") {
-      $("ai-answer").hidden = false;
-      $("ai-answer").append(document.createTextNode(data.text));
-    } else if (data.type === "done") {
-      $("ai-answer").textContent = data.text;
-      $("ai-answer").hidden = false;
-      finishAI("Respuesta generada. Revísala antes de usarla.");
-    } else if (data.type === "error") {
-      resetWorker();
-      finishAI("No se pudo completar la respuesta. Comprueba tu conexión para descargar el modelo y prueba de nuevo en un navegador actualizado. También puedes simular sin IA.", true);
-    }
-  };
-  aiWorker.onerror = error => {
-    console.warn("No se pudo iniciar la IA local.", error.message);
-    resetWorker();
-    finishAI("No se pudo abrir el motor de IA. Vuelve a intentarlo en Chrome o Edge actualizados.", true);
-  };
-  aiWorker.postMessage({ agent: { name: agent.name, description: agent.description }, request });
-  aiAgent = selected;
-  $("ai-result").hidden = false;
-  $("ai-title").textContent = `Respuesta de IA · ${agent.name}`;
-  $("ai-answer").textContent = "";
-  $("ai-answer").hidden = true;
-  $("ai-status").classList.remove("error");
-  $("ai-status").textContent = "Iniciando la prueba de IA…";
-  $("stop-ai").hidden = false;
-  refreshAgents();
-  $("ai-title").focus();
+  if (flowRunning || tasks.some(task => ["running", "paused"].includes(task.status))) throw new Error("Termina o cancela las simulaciones activas antes de iniciar el flujo de IA.");
+  window.OfficeFlow.start(selected, request);
 }
-$("stop-ai").addEventListener("click", () => {
-  resetWorker();
-  finishAI("Prueba detenida. Si hay texto visible, es una respuesta parcial.");
+window.addEventListener("office-flow", ({ detail }) => {
+  aiAgent = detail.agentId;
+  handoff = detail.handoff || null;
+  flowRunning = detail.running;
+  refreshAgents();
 });
 function changeTask(id, action) {
   tasks = tasks.map(task => task.id === id ? M.transition(task, action) : task);
@@ -258,6 +226,7 @@ $("request-form").addEventListener("submit", event => {
       $("form-error").textContent = "";
       return;
     }
+    if (flowRunning) throw new Error("Detén el flujo de IA antes de iniciar una simulación.");
     const task = M.createTask(selected, $("request").value, tasks);
     tasks.push(task); persist(); renderTeam(); renderSelected(); renderActivity();
     $("form-error").textContent = ""; $("request").value = "";
@@ -324,8 +293,14 @@ function drawWorld(time) {
     rect(x - 23, y + 6, 43, 7, "#ded6b9");
     rect(x + 36, y - 10, 8, 11, "#f4efd8"); rect(x + 44, y - 8, 4, 6, "#a18b6b");
     rect(x - 17, y + 43, 34, 25, "#7b8d77"); rect(x - 21, y + 38, 42, 13, "#99ae8c");
-    const pose = !animationPaused && state === "running" ? Math.floor(time / 320) % 2 : 0;
-    drawPerson(ctx, x, y + 43, agent.color, 1.35, pose);
+    const active = state === "running";
+    const pose = !animationPaused && active ? Math.floor(time / 220) % 2 : 0;
+    const sway = !animationPaused && active ? Math.sin(time / 210) * 4 : 0;
+    drawPerson(ctx, x + sway, y + 43, agent, 1.35, pose);
+    if (active) {
+      rect(x - 19, y - 30, 24, 3, "#e6f3df");
+      rect(x - 19, y - 24, animationPaused ? 20 : 6 + Math.floor(time / 150) % 28, 3, "#e6f3df");
+    }
     ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#30483f";
     ctx.fillText(agent.name, x, y + 94);
     if (state !== "available") {
@@ -335,6 +310,25 @@ function drawWorld(time) {
       ctx.fillText(state === "running" ? "···" : "Ⅱ", x + 39, y + 41);
     }
   });
+  if (handoff) {
+    const from = positions[M.agents.findIndex(agent => agent.id === handoff.from)];
+    const to = positions[M.agents.findIndex(agent => agent.id === handoff.to)];
+    const fraction = animationPaused ? .5 : Math.min(1, Math.max(0, (time - handoff.startedAt) / 2000));
+    const pathY = Math.max(from.y, to.y) + 110;
+    ctx.strokeStyle = "#456750"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(from.x, from.y + 55); ctx.lineTo(from.x, pathY); ctx.lineTo(to.x, pathY); ctx.lineTo(to.x, to.y + 55); ctx.stroke(); ctx.setLineDash([]);
+    let px, py;
+    if (fraction < .25) { px = from.x; py = from.y + 55 + (pathY - from.y - 55) * fraction * 4; }
+    else if (fraction < .75) { px = from.x + (to.x - from.x) * (fraction - .25) * 2; py = pathY; }
+    else { px = to.x; py = pathY + (to.y + 55 - pathY) * (fraction - .75) * 4; }
+    drawPerson(ctx, px, py, M.getAgent(handoff.from), 1.35, animationPaused ? 0 : Math.floor(time / 140) % 2);
+    rect(px + 12, py - 4, 14, 18, "#f7f5df"); rect(px + 15, py, 8, 2, "#567558");
+  } else if (aiAgent === "orchestrator" || flowRunning) {
+    const coordinator = M.agents[0];
+    const walkX = animationPaused ? 450 : 450 + Math.sin(time / 950) * 110;
+    drawPerson(ctx, walkX, 565, coordinator, 1.35, animationPaused ? 0 : Math.floor(time / 160) % 2);
+    ctx.font = "12px sans-serif"; ctx.fillStyle = "#30483f"; ctx.fillText("Coordinando el flujo", 480, 592);
+  }
   rect(392, 537, 176, 10, "#607d68"); rect(397, 547, 166, 5, "#90a38a");
 }
 let lastFrame = 0;

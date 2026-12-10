@@ -93,6 +93,10 @@ textarea::placeholder { color: #60716b; }
 .ai-result p { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .ai-result progress { margin-bottom: 12px; }
 .ai-answer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; }
+.flow-transfers { padding-left: 20px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+#flow-documents details { border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; }
+#flow-documents summary { cursor: pointer; padding: 12px 0; line-height: 1.6; }
+.document-preview { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 .error { color: var(--error); font-size: 13px; line-height: 1.5; }
 .error:empty { margin: 0; }.error:not(:empty) { margin: 12px 0; }
 .activity-heading { display: flex; align-items: center; gap: 10px; }

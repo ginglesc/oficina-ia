@@ -7,7 +7,9 @@
   <title>Oficina de agentes · Digital Product Factory</title>
   <link rel="stylesheet" href="styles.css">
   <script src="model.js" defer></script>
+  <script src="flow-model.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="flow-ui.js" defer></script>
 </head>
 <body>
   <!-- THESIS: Una oficina visible para explorar los nueve roles, no un chat opaco.
@@ -29,7 +31,8 @@
       <h2>Prueba la oficina en tres pasos</h2>
       <p>Elige un agente, escribe qué necesitas y pulsa <strong>Probar con IA</strong>. La respuesta aparecerá en la mesa de trabajo. La primera prueba descarga unos 520 MB; el navegador puede reutilizar esa descarga.</p>
       <p>La página descarga el motor y el modelo de jsDelivr y Hugging Face. Tu petición se procesa en el navegador sin enviarla a esos servicios ni usar Copilot. La respuesta de IA no se guarda al cerrar la página.</p>
-      <p>Los nueve roles usan el mismo modelo pequeño con instrucciones distintas. No son los perfiles de Copilot: no leen tus documentos, ni usan herramientas, ni delegan entre sí. Revisa las respuestas antes de utilizarlas. Si solo quieres conocer la oficina, pulsa <strong>Simular sin IA</strong>.</p>
+      <p>Selecciona <strong>Orquestador</strong> para recorrer las ocho especialidades y obtener un resumen final. Cada especialista recibe los documentos reales de las fases que necesita. Puedes detener, continuar y descargar un ZIP con carpetas. Los documentos son borradores breves de tres secciones, no propuestas aprobadas.</p>
+      <p>Los roles usan el mismo modelo local, sin los perfiles ni los documentos internos de Copilot. Si una fase falla se detiene el flujo, sin inventar su resultado. La revisión crítica puede pedir correcciones: el sistema las muestra, pero no las aplica automáticamente. Puedes simular sin IA para explorar la oficina.</p>
     </section>
     <div class="page-heading">
       <div><h1>Tu equipo, en un mismo lugar.</h1><p>Explora los nueve especialistas y prueba un encargo con el que necesites.</p></div>
@@ -40,7 +43,7 @@
         <div class="section-heading"><h2 id="team-title">El equipo</h2><span class="count">9</span></div>
         <p class="section-description">Selecciona a quién dar el encargo.</p>
         <div id="agent-list" class="agent-list"></div>
-        <div class="team-note"><span class="mini-pixel" aria-hidden="true"></span><p>No tienes que conocer el proceso. El orquestador te muestra el recorrido completo.</p></div>
+        <div class="team-note"><span class="mini-pixel" aria-hidden="true"></span><p>Da tu idea al orquestador: coordina el recorrido y reúne los entregables.</p></div>
       </aside>
       <section id="office" class="office" aria-labelledby="office-title">
         <div class="office-toolbar">
@@ -63,7 +66,7 @@
           <p id="request-hint" class="field-hint">Escribe con tus palabras. No necesitas términos técnicos.</p>
           <div id="suggestions" class="suggestions" aria-label="Ejemplos de encargos"></div>
           <p id="form-error" class="error" role="alert"></p>
-          <button id="submit-ai" class="button primary" type="submit">Probar con IA</button>
+          <button id="submit-ai" class="button primary" type="submit">Crear entregables con IA</button>
           <p class="demo-disclaimer">Primera prueba: descarga de unos 520 MB. Tu encargo se procesa en este navegador y no consume cuota de Copilot.</p>
           <button id="submit-request" class="button subtle simulation-button" type="submit">Simular sin IA</button>
         </form>
@@ -75,7 +78,15 @@
           <p id="ai-status" role="status"></p>
           <progress id="ai-progress" aria-label="Descarga del modelo" hidden></progress>
           <div id="ai-answer" class="ai-answer" hidden></div>
-          <button id="stop-ai" class="button subtle" type="button">Detener prueba</button>
+          <div class="task-actions">
+            <button id="stop-ai" class="button subtle" type="button" hidden>Detener flujo</button>
+            <button id="resume-ai" class="button subtle" type="button" hidden>Continuar flujo</button>
+            <button id="download-flow" class="button primary" type="button" hidden>Descargar entregables (ZIP)</button>
+          </div>
+          <p id="flow-error" class="error" role="alert"></p>
+          <p id="flow-storage" class="error" role="alert"></p>
+          <ol id="flow-transfers" class="flow-transfers" aria-label="Traspasos entre agentes"></ol>
+          <div id="flow-documents"></div>
         </section>
         <div id="activity" class="activity"></div>
         <p id="storage-warning" class="error" role="alert"></p>
