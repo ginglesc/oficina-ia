@@ -72,7 +72,7 @@
   }
   function generate(current) {
     if (!worker) {
-      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow", location.href), { type: "module" });
+      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow-r2", location.href), { type: "module" });
       worker.onmessage = ({ data }) => {
         if (!pending || data.jobId !== pending.id) return;
         if (data.type === "loading") {

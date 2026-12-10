@@ -36,7 +36,7 @@ self.onmessage = async ({ data: { jobId, system, input, maxTokens } }) => {
         send({ type: "chunk", text: chunk });
       }
     });
-    await generator(messages, { max_new_tokens: maxTokens, do_sample: false, streamer });
+    await generator(messages, { min_new_tokens: 24, max_new_tokens: maxTokens, do_sample: false, streamer });
     if (!text.trim()) throw new Error("El modelo devolvió una respuesta vacía.");
     send({ type: "done", text: text.trim(), limited: generatedTokens >= maxTokens });
   } catch (error) {
