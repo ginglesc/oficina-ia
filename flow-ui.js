@@ -72,7 +72,7 @@
   }
   function generate(current) {
     if (!worker) {
-      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow-r4", location.href), { type: "module" });
+      worker = new Worker(new URL("ai-worker.mjs?v=20261210-flow-r5", location.href), { type: "module" });
       worker.onmessage = ({ data }) => {
         if (!pending || data.jobId !== pending.id) return;
         if (data.type === "loading") {
@@ -109,7 +109,7 @@
       }, 600000);
       const settle = callback => result => { clearTimeout(timeout); callback(result); };
       pending = { resolve: settle(resolve), reject: settle(reject), id, current };
-      worker.postMessage({ jobId: id, system: current.system, input: current.input, maxTokens: 180 });
+      worker.postMessage({ jobId: id, system: current.system, input: current.input, maxTokens: 384 });
     });
   }
   async function execute() {
