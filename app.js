@@ -90,6 +90,7 @@ function avatar(agent) {
 }
 function agentStatus(id) {
   if (aiAgent === id) return "running";
+  if (handoff?.from === id) return "handoff";
   return tasks.find(task => task.agentId === id && ["running", "paused"].includes(task.status))?.status || "available";
 }
 function selectAgent(id) {
@@ -108,10 +109,13 @@ function renderTeam() {
     const button = element("button", "agent-button");
     button.type = "button";
     button.dataset.agent = agent.id;
+    button.dataset.status = status;
     button.setAttribute("aria-pressed", String(agent.id === selected));
-    button.setAttribute("aria-label", `${agent.name}: ${agent.role}. ${aiAgent === agent.id ? "IA activa" : status === "available" ? "Disponible" : stateLabels[status]}`);
+    const label = status === "handoff" ? "Entregando documento" : aiAgent === agent.id ? "Trabajando con IA" : status === "available" ? "Disponible" : stateLabels[status];
+    button.setAttribute("aria-label", `${agent.name}: ${agent.role}. ${label}`);
     const info = element("span", "agent-info");
     info.append(element("span", "agent-name", agent.name), element("span", "agent-role", agent.role));
+    if (status !== "available") info.append(element("span", `agent-activity ${status}`, label));
     button.append(avatar(agent), info, element("span", `agent-state ${status}`));
     button.addEventListener("click", () => selectAgent(agent.id));
     list.append(button);
@@ -195,7 +199,8 @@ function updateSummary() {
   const active = tasks.filter(task => task.status === "running").length;
   const paused = tasks.filter(task => task.status === "paused").length;
   const simulation = active ? `${active} ${active === 1 ? "agente simulando" : "agentes simulando"}` : "";
-  const parts = [aiAgent && `IA activa: ${M.getAgent(aiAgent).name}`, simulation, paused && `${paused} en pausa`].filter(Boolean);
+  const transfer = handoff && `${M.getAgent(handoff.from).name} entrega a ${M.getAgent(handoff.to).name}`;
+  const parts = [aiAgent && `IA activa: ${M.getAgent(aiAgent).name}`, transfer, simulation, paused && `${paused} en pausa`].filter(Boolean);
   $("office-summary").textContent = parts.join(" · ") || "El equipo está disponible";
 }
 function refreshAgents() {
@@ -249,12 +254,13 @@ $("clear-history").addEventListener("click", () => {
 function renderMotionControl() {
   $("motion-toggle").setAttribute("aria-pressed", String(animationPaused));
   $("motion-toggle").textContent = animationPaused ? "Activar animación" : "Pausar animación";
+  document.body.classList.toggle("motion-paused", animationPaused);
 }
 $("motion-toggle").addEventListener("click", () => { animationPaused = !animationPaused; renderMotionControl(); drawWorld(performance.now()); });
 motionQuery.addEventListener("change", event => { animationPaused = event.matches; renderMotionControl(); drawWorld(performance.now()); });
 
 const ctx = $("world").getContext("2d");
-const positions = M.agents.map((_, index) => ({ x: 240 + (index % 3) * 240, y: 150 + Math.floor(index / 3) * 136 }));
+const positions = M.agents.map(agent => M.deskPosition(agent.id));
 function drawWorld(time) {
   const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
   ctx.imageSmoothingEnabled = false;
@@ -287,6 +293,13 @@ function drawWorld(time) {
     if (selected === agent.id) {
       rect(x - 75, y - 37, 151, 118, "#9ab499"); rect(x - 71, y - 33, 143, 110, "#e5e9cf");
     }
+    if (state === "running") {
+      ctx.strokeStyle = "#236ea0"; ctx.lineWidth = 4;
+      ctx.strokeRect(x - 75, y - 44, 150, 119);
+      rect(x - 48, y - 62, 96, 17, "#236ea0");
+      ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffffff";
+      ctx.fillText(aiAgent === agent.id ? "TRABAJANDO" : "SIMULANDO", x, y - 50);
+    }
     rect(x - 61, y - 14, 132, 42, "#b5b997");
     rect(x - 66, y - 22, 132, 39, "#8d7256"); rect(x - 62, y - 18, 124, 31, "#c7a67b");
     rect(x - 57, y + 17, 8, 16, "#816b53"); rect(x + 49, y + 17, 8, 16, "#816b53");
@@ -306,7 +319,7 @@ function drawWorld(time) {
     }
     ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#30483f";
     ctx.fillText(agent.name, x, y + 94);
-    if (state !== "available") {
+    if (state === "running" || state === "paused") {
       rect(x + 27, y + 28, 25, 19, state === "running" ? "#e8f3ed" : "#fff1d9");
       rect(x + 27, y + 47, 6, 4, state === "running" ? "#e8f3ed" : "#fff1d9");
       ctx.fillStyle = state === "running" ? "#245b46" : "#80501d";
@@ -314,16 +327,13 @@ function drawWorld(time) {
     }
   });
   if (handoff) {
-    const from = positions[M.agents.findIndex(agent => agent.id === handoff.from)];
-    const to = positions[M.agents.findIndex(agent => agent.id === handoff.to)];
+    const path = M.handoffPath(handoff.from, handoff.to);
     const fraction = animationPaused ? .5 : Math.min(1, Math.max(0, (time - handoff.startedAt) / 2000));
-    const pathY = Math.max(from.y, to.y) + 110;
     ctx.strokeStyle = "#456750"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(from.x, from.y + 55); ctx.lineTo(from.x, pathY); ctx.lineTo(to.x, pathY); ctx.lineTo(to.x, to.y + 55); ctx.stroke(); ctx.setLineDash([]);
-    let px, py;
-    if (fraction < .25) { px = from.x; py = from.y + 55 + (pathY - from.y - 55) * fraction * 4; }
-    else if (fraction < .75) { px = from.x + (to.x - from.x) * (fraction - .25) * 2; py = pathY; }
-    else { px = to.x; py = pathY + (to.y + 55 - pathY) * (fraction - .75) * 4; }
+    ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+    path.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+    ctx.stroke(); ctx.setLineDash([]);
+    const { x: px, y: py } = M.pointOnPath(path, fraction);
     drawPerson(ctx, px, py, M.getAgent(handoff.from), 1.35, animationPaused ? 0 : Math.floor(time / 140) % 2);
     rect(px + 12, py - 4, 14, 18, "#f7f5df"); rect(px + 15, py, 8, 2, "#567558");
   } else if (aiAgent === "orchestrator" || flowRunning) {

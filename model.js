@@ -15,6 +15,35 @@
   const MAX_TASKS = 30;
   const states = ["running", "paused", "completed", "cancelled"];
   function getAgent(id) { return agents.find(agent => agent.id === id); }
+  function deskPosition(id) {
+    const index = agents.findIndex(agent => agent.id === id);
+    if (index < 0) throw new Error("Agente no válido.");
+    return { x: 240 + (index % 3) * 240, y: 150 + Math.floor(index / 3) * 136 };
+  }
+  function handoffPath(fromId, toId) {
+    const from = deskPosition(fromId), to = deskPosition(toId);
+    return [
+      { x: from.x, y: from.y + 43 },
+      { x: from.x + 120, y: from.y + 43 },
+      { x: from.x + 120, y: from.y + 105 },
+      { x: to.x + 120, y: from.y + 105 },
+      { x: to.x + 120, y: to.y + 105 },
+      { x: to.x + 120, y: to.y + 43 },
+      { x: to.x + 95, y: to.y + 43 }
+    ];
+  }
+  function pointOnPath(path, fraction) {
+    const lengths = path.slice(1).map((point, index) => Math.hypot(point.x - path[index].x, point.y - path[index].y));
+    let remaining = Math.min(1, Math.max(0, fraction)) * lengths.reduce((sum, length) => sum + length, 0);
+    for (let index = 0; index < lengths.length; index++) {
+      if (remaining <= lengths[index] && lengths[index] > 0) {
+        const ratio = remaining / lengths[index], start = path[index], end = path[index + 1];
+        return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
+      }
+      remaining -= lengths[index];
+    }
+    return path[path.length - 1];
+  }
   function stepsFor(id) {
     const agent = getAgent(id);
     if (!agent) throw new Error("Agente no válido.");
@@ -68,7 +97,7 @@
       return { id: task.id, agentId: task.agentId, request: task.request, status: task.status === "running" ? "paused" : task.status, elapsed: task.elapsed, createdAt: task.createdAt, updatedAt: now };
     });
   }
-  const model = { agents, STEP_MS, MAX_TASKS, getAgent, stepsFor, createTask, duration, advance, transition, stage, result, restore };
+  const model = { agents, STEP_MS, MAX_TASKS, getAgent, deskPosition, handoffPath, pointOnPath, stepsFor, createTask, duration, advance, transition, stage, result, restore };
   if (typeof module !== "undefined" && module.exports) module.exports = model;
   else root.OfficeModel = model;
 })(globalThis);
