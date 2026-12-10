@@ -14,23 +14,23 @@
 <body>
   <!-- THESIS: Una oficina visible para explorar los nueve roles, no un chat opaco.
   OWN-WORLD: Papel claro, verde bosque, tinta azul y un escenario pixelado original.
-  STORY: Elegir un especialista, enviar un encargo y observar una simulación explícita.
+  STORY: Dar una idea al orquestador, observar el flujo real y descargar sus documentos.
   FIRST VIEWPORT: Equipo a la izquierda; oficina central; encargo y actividad debajo.
-  FORM: Oficina de píxeles fijada por las referencias del usuario, sin servicios externos. -->
+  FORM: Oficina de píxeles fijada por las referencias del usuario, sin inferencia remota. -->
   <a class="skip-link" href="#request">Ir al encargo</a>
   <header class="topbar">
     <a class="brand" href="#office" aria-label="Oficina de agentes, inicio">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span>Product Factory<span class="brand-sub">Tu oficina de agentes</span></span>
     </a>
-    <span class="demo-badge"><span class="status-dot"></span>Prueba de IA en tu navegador</span>
+    <span class="demo-badge"><span class="status-dot"></span>Agentes con IA local</span>
     <button id="help-toggle" class="button subtle" aria-expanded="false" aria-controls="help">Cómo funciona <span aria-hidden="true">?</span></button>
   </header>
   <main>
     <section id="help" class="help" hidden>
       <h2>Prueba la oficina en tres pasos</h2>
-      <p>Elige un agente, escribe qué necesitas y pulsa <strong>Probar con IA</strong>. La respuesta aparecerá en la mesa de trabajo. La primera prueba descarga unos 520 MB; el navegador puede reutilizar esa descarga.</p>
-      <p>La página descarga el motor y el modelo de jsDelivr y Hugging Face. Tu petición se procesa en el navegador sin enviarla a esos servicios ni usar Copilot. La respuesta de IA no se guarda al cerrar la página.</p>
+      <p>Elige un agente, escribe qué necesitas y pulsa el botón de crear entregables. Los documentos aparecerán en la mesa de trabajo. La primera prueba descarga unos 520 MB; el navegador puede reutilizar esa descarga.</p>
+      <p>La página descarga el motor y el modelo de jsDelivr y Hugging Face. Tu petición se procesa en el navegador sin enviarla a esos servicios ni usar Copilot. Cada sección terminada se guarda en este navegador si lo permite; al volver puedes continuar el flujo pendiente.</p>
       <p>Selecciona <strong>Orquestador</strong> para recorrer las ocho especialidades y obtener un resumen final. Cada especialista recibe los documentos reales de las fases que necesita. Puedes detener, continuar y descargar un ZIP con carpetas. Los documentos son borradores breves de tres secciones, no propuestas aprobadas.</p>
       <p>Los roles usan el mismo modelo local, sin los perfiles ni los documentos internos de Copilot. Si una fase falla se detiene el flujo, sin inventar su resultado. La revisión crítica puede pedir correcciones: el sistema las muestra, pero no las aplica automáticamente. Puedes simular sin IA para explorar la oficina.</p>
     </section>
@@ -77,6 +77,8 @@
           <h3 id="ai-title" tabindex="-1">Respuesta de IA</h3>
           <p id="ai-status" role="status"></p>
           <progress id="ai-progress" aria-label="Descarga del modelo" hidden></progress>
+          <p id="flow-progress-label"></p>
+          <progress id="flow-progress" aria-labelledby="flow-progress-label" value="0" max="27"></progress>
           <div id="ai-answer" class="ai-answer" hidden></div>
           <div class="task-actions">
             <button id="stop-ai" class="button subtle" type="button" hidden>Detener flujo</button>

@@ -143,6 +143,7 @@ function renderActivity() {
   const focused = document.activeElement;
   const focusKey = focused?.dataset.action && { id: focused.dataset.task, action: focused.dataset.action };
   const activity = $("activity");
+  activity.hidden = !tasks.length && !$("ai-result").hidden;
   activity.replaceChildren();
   $("task-count").textContent = String(tasks.length);
   $("clear-history").disabled = !storageBlocked && !tasks.some(task => ["completed", "cancelled"].includes(task.status));
@@ -209,6 +210,7 @@ window.addEventListener("office-flow", ({ detail }) => {
   handoff = detail.handoff || null;
   flowRunning = detail.running;
   refreshAgents();
+  $("activity").hidden = !tasks.length && !$("ai-result").hidden;
 });
 function changeTask(id, action) {
   tasks = tasks.map(task => task.id === id ? M.transition(task, action) : task);
@@ -296,7 +298,8 @@ function drawWorld(time) {
     const active = state === "running";
     const pose = !animationPaused && active ? Math.floor(time / 220) % 2 : 0;
     const sway = !animationPaused && active ? Math.sin(time / 210) * 4 : 0;
-    drawPerson(ctx, x + sway, y + 43, agent, 1.35, pose);
+    const walking = handoff?.from === agent.id || (!handoff && flowRunning && agent.id === "orchestrator");
+    if (!walking) drawPerson(ctx, x + sway, y + 43, agent, 1.35, pose);
     if (active) {
       rect(x - 19, y - 30, 24, 3, "#e6f3df");
       rect(x - 19, y - 24, animationPaused ? 20 : 6 + Math.floor(time / 150) % 28, 3, "#e6f3df");

@@ -24,6 +24,10 @@
   function markdown(stage, document) {
     return `# ${stage.title}\n\n${document.sections.map((section, index) => `## ${stage.sections[index]}\n\n${section.text}`).join("\n\n")}\n`;
   }
+  function html(stage, document) {
+    const escape = text => text.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(stage.title)}</title><style>body{font:17px/1.7 system-ui,sans-serif;color:#243b3b;background:#f5f6f2;max-width:75ch;margin:40px auto;padding:24px}h1{line-height:1.2}h2{margin-top:32px;font-size:22px}p{white-space:pre-wrap;overflow-wrap:anywhere}.notice{font-size:14px;color:#546663}@media print{body{background:white;margin:0}}</style></head><body><h1>${escape(stage.title)}</h1><p class="notice">Borrador para revisión humana · ${document.sections.length}/${stage.sections.length} secciones generadas.</p>${document.sections.map((section, index) => `<section><h2>${escape(stage.sections[index])}</h2><p>${escape(section.text)}</p>${section.limited ? '<p class="notice">Esta respuesta llegó al límite de longitud. Revisa su cierre.</p>' : ""}</section>`).join("")}</body></html>`;
+  }
   function job(run) {
     for (const stage of plan(run.agentId)) {
       const document = run.documents.find(item => item.id === stage.id);
@@ -58,13 +62,14 @@
       const document = run.documents.find(item => item.id === stage.id);
       if (!document.sections.length) continue;
       output[`${stage.folder}/entregable.md`] = markdown(stage, document);
+      output[`${stage.folder}/entregable.html`] = html(stage, document);
     }
     output["00-encargo/peticion.md"] = `# Encargo\n\n${run.request}\n`;
     output["00-encargo/estado.json"] = JSON.stringify({ status: run.status, error: run.error, createdAt: run.createdAt, model: "Qwen2.5-0.5B-Instruct (q8)", documents: planned.map(stage => {
       const document = run.documents.find(item => item.id === stage.id);
       return { folder: stage.folder, title: stage.title, completedSections: document.sections.length, totalSections: stage.sections.length, limitedSections: document.sections.filter(section => section.limited).length };
     }) }, null, 2);
-    output["LEEME.txt"] = "Borradores generados por IA en el navegador. No son documentos aprobados ni pruebas ejecutadas.\nLas carpetas siguen el orden del flujo. estado.json indica secciones completas, pendientes y respuestas que llegaron al límite de longitud.\nEsta edición usa estructuras resumidas de tres secciones por documento. No ejecuta perfiles de Copilot ni tiene acceso a documentos internos.\nUn flujo completo significa que se generaron todas las secciones, no que la revisión crítica haya aprobado la propuesta. Revisa sus hallazgos antes de usarla.\nSi el proceso se detuvo, el ZIP conserva únicamente el contenido ya generado; no rellena las secciones pendientes.\n";
+    output["LEEME.txt"] = "Abre entregable.html de cada carpeta en el navegador para leer o imprimir el documento. entregable.md contiene el mismo texto en Markdown.\nBorradores generados por IA en el navegador. No son documentos aprobados ni pruebas ejecutadas.\nLas carpetas siguen el orden del flujo. estado.json indica secciones completas, pendientes y respuestas que llegaron al límite de longitud.\nEsta edición usa estructuras resumidas de tres secciones por documento. No ejecuta perfiles de Copilot ni tiene acceso a documentos internos.\nUn flujo completo significa que se generaron todas las secciones, no que la revisión crítica haya aprobado la propuesta. Revisa sus hallazgos antes de usarla.\nSi el proceso se detuvo, el ZIP conserva únicamente el contenido ya generado; no rellena las secciones pendientes.\n";
     return output;
   }
   function restore(raw) {
@@ -81,7 +86,7 @@
     if (run.status === "completed" && unfinished) throw new Error("El historial marca como completo un flujo incompleto.");
     return { ...run, status: run.status === "running" ? "paused" : run.status };
   }
-  const model = { stages, plan, create, markdown, job, accept, files, restore };
+  const model = { stages, plan, create, markdown, html, job, accept, files, restore };
   if (typeof module !== "undefined" && module.exports) module.exports = model;
   else root.FlowModel = model;
 })(globalThis);

@@ -39,19 +39,26 @@
     $("download-flow").hidden = !run.documents.some(document => document.sections.length);
     $("download-flow").textContent = run.status === "completed" ? "Descargar entregables (ZIP)" : "Descargar lo generado (ZIP)";
     const details = $("flow-documents");
+    const planned = F.plan(run.agentId);
+    const completed = run.documents.reduce((count, document) => count + document.sections.length, 0);
+    const total = planned.reduce((count, stage) => count + stage.sections.length, 0);
+    $("flow-progress-label").textContent = `${completed} de ${total} secciones generadas`;
+    $("flow-progress").max = total; $("flow-progress").value = completed;
+    const active = run.status === "running" ? F.job(run)?.stage.id : null;
     const opened = new Set([...details.querySelectorAll("details[open]")].map(item => item.dataset.stage));
     details.replaceChildren();
-    F.plan(run.agentId).forEach(stage => {
+    planned.forEach(stage => {
       const document = run.documents.find(item => item.id === stage.id);
       const item = node("details");
       item.dataset.stage = stage.id; item.open = opened.has(stage.id);
-      item.append(node("summary", `${stage.folder} · ${document.sections.length}/${stage.sections.length} secciones`));
+      item.setAttribute("aria-busy", String(active === stage.id));
+      item.append(node("summary", `${stage.folder} · ${document.sections.length}/${stage.sections.length} secciones${active === stage.id ? " · En curso" : ""}`));
       if (document.sections.length) {
         item.append(node("pre", F.markdown(stage, document), "document-preview"));
         if (document.sections.some(section => section.limited)) item.append(node("p", "Hay texto que llegó al límite de longitud. Revisa su cierre.", "error"));
-        const download = node("button", "Descargar documento", "button subtle");
+        const download = node("button", "Descargar para leer (HTML)", "button subtle");
         download.type = "button";
-        download.addEventListener("click", () => downloadBlob(new Blob([F.markdown(stage, document)], { type: "text/markdown;charset=utf-8" }), `${stage.folder}.md`));
+        download.addEventListener("click", () => downloadBlob(new Blob([F.html(stage, document)], { type: "text/html;charset=utf-8" }), `${stage.folder}.html`));
         item.append(download);
       } else item.append(node("p", "Pendiente de generación."));
       details.append(item);
@@ -182,7 +189,7 @@
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw && raw !== "null") {
-      run = F.restore(raw); render();
+      run = F.restore(raw); render(); state(null);
       $("ai-status").textContent = run.status === "completed" ? "Borradores recuperados. Puedes descargarlos." : "Flujo recuperado en pausa. Continúa desde la sección pendiente.";
       $("flow-error").textContent = run.error;
     }
