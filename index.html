@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Oficina de agentes · Digital Product Factory</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="model.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- THESIS: Una oficina visible para explorar los nueve roles, no un chat opaco.
+  OWN-WORLD: Papel claro, verde bosque, tinta azul y un escenario pixelado original.
+  STORY: Elegir un especialista, enviar un encargo y observar una simulación explícita.
+  FIRST VIEWPORT: Equipo a la izquierda; oficina central; encargo y actividad debajo.
+  FORM: Oficina de píxeles fijada por las referencias del usuario, sin servicios externos. -->
+  <a class="skip-link" href="#request">Ir al encargo</a>
+  <header class="topbar">
+    <a class="brand" href="#office" aria-label="Oficina de agentes, inicio">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>Product Factory<span class="brand-sub">Tu oficina de agentes</span></span>
+    </a>
+    <span class="demo-badge"><span class="status-dot"></span>Prueba de IA en tu navegador</span>
+    <button id="help-toggle" class="button subtle" aria-expanded="false" aria-controls="help">Cómo funciona <span aria-hidden="true">?</span></button>
+  </header>
+  <main>
+    <section id="help" class="help" hidden>
+      <h2>Prueba la oficina en tres pasos</h2>
+      <p>Elige un agente, escribe qué necesitas y pulsa <strong>Probar con IA</strong>. La respuesta aparecerá en la mesa de trabajo. La primera prueba descarga unos 520 MB; el navegador puede reutilizar esa descarga.</p>
+      <p>La página descarga el motor y el modelo de jsDelivr y Hugging Face. Tu petición se procesa en el navegador sin enviarla a esos servicios ni usar Copilot. La respuesta de IA no se guarda al cerrar la página.</p>
+      <p>Los nueve roles usan el mismo modelo pequeño con instrucciones distintas. No son los perfiles de Copilot: no leen tus documentos, ni usan herramientas, ni delegan entre sí. Revisa las respuestas antes de utilizarlas. Si solo quieres conocer la oficina, pulsa <strong>Simular sin IA</strong>.</p>
+    </section>
+    <div class="page-heading">
+      <div><h1>Tu equipo, en un mismo lugar.</h1><p>Explora los nueve especialistas y prueba un encargo con el que necesites.</p></div>
+      <div class="local-label"><span class="status-dot"></span>Todo se queda en tu navegador</div>
+    </div>
+    <div class="workspace">
+      <aside class="team" aria-labelledby="team-title">
+        <div class="section-heading"><h2 id="team-title">El equipo</h2><span class="count">9</span></div>
+        <p class="section-description">Selecciona a quién dar el encargo.</p>
+        <div id="agent-list" class="agent-list"></div>
+        <div class="team-note"><span class="mini-pixel" aria-hidden="true"></span><p>No tienes que conocer el proceso. El orquestador te muestra el recorrido completo.</p></div>
+      </aside>
+      <section id="office" class="office" aria-labelledby="office-title">
+        <div class="office-toolbar">
+          <div><h2 id="office-title">La oficina</h2><p id="office-summary">El equipo está disponible</p></div>
+          <button class="button subtle" id="motion-toggle" aria-pressed="false">Pausar animación</button>
+        </div>
+        <div class="office-scene">
+          <canvas id="world" width="960" height="600" role="img" aria-label="Oficina de píxeles con nueve agentes. Selecciona los agentes mediante la lista El equipo."></canvas>
+          <span class="scene-label">PRODUCT FACTORY / OFICINA LOCAL</span>
+          <div class="scene-caption"><span class="status-dot"></span><span>El movimiento indica qué agente está activo</span></div>
+        </div>
+        <div class="office-legend"><span><i class="legend-dot available"></i>Disponible</span><span><i class="legend-dot working"></i>Activo</span><span><i class="legend-dot paused"></i>En pausa</span><span class="office-hint">Elige un agente para conocer su especialidad</span></div>
+      </section>
+      <section class="request-panel" aria-labelledby="request-title">
+        <div class="section-heading"><h2 id="request-title">¿Qué necesitas?</h2></div>
+        <div id="selected-agent" class="selected-agent"></div>
+        <form id="request-form">
+          <label for="request">Tu encargo</label>
+          <textarea id="request" rows="4" maxlength="2000" placeholder="Por ejemplo: quiero que reservar una cita sea más sencillo." required aria-describedby="request-hint form-error"></textarea>
+          <p id="request-hint" class="field-hint">Escribe con tus palabras. No necesitas términos técnicos.</p>
+          <div id="suggestions" class="suggestions" aria-label="Ejemplos de encargos"></div>
+          <p id="form-error" class="error" role="alert"></p>
+          <button id="submit-ai" class="button primary" type="submit">Probar con IA</button>
+          <p class="demo-disclaimer">Primera prueba: descarga de unos 520 MB. Tu encargo se procesa en este navegador y no consume cuota de Copilot.</p>
+          <button id="submit-request" class="button subtle simulation-button" type="submit">Simular sin IA</button>
+        </form>
+      </section>
+      <section class="activity-panel" aria-labelledby="activity-title">
+        <div class="section-heading"><div class="activity-heading"><h2 id="activity-title">Mesa de trabajo</h2><span id="task-count" class="count">0</span></div><button id="clear-history" class="button subtle" disabled>Borrar terminados</button></div>
+        <section id="ai-result" class="ai-result" aria-labelledby="ai-title" hidden>
+          <h3 id="ai-title" tabindex="-1">Respuesta de IA</h3>
+          <p id="ai-status" role="status"></p>
+          <progress id="ai-progress" aria-label="Descarga del modelo" hidden></progress>
+          <div id="ai-answer" class="ai-answer" hidden></div>
+          <button id="stop-ai" class="button subtle" type="button">Detener prueba</button>
+        </section>
+        <div id="activity" class="activity"></div>
+        <p id="storage-warning" class="error" role="alert"></p>
+      </section>
+    </div>
+    <p id="announcements" class="sr-only" role="status" aria-live="polite"></p>
+    <footer><span>Digital Product Factory</span><span>IA local · sin cuota de Copilot</span></footer>
+  </main>
+</body>
+</html>
